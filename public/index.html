@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Produk Localhost</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; background-color: #f4f4f9; }
+        h1, h2 { color: #333; }
+        form { background: white; padding: 20px; border-radius: 5px; box-shadow: 0 0 10px rgba(0,0,0,0.1); max-width: 400px; margin-bottom: 20px; }
+        input, select, button { display: block; width: 100%; margin: 10px 0; padding: 8px; box-sizing: border-box; }
+        button { background: #28a745; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #218838; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #007bff; color: white; }
+        .btn-delete { background: #dc3545; padding: 5px 10px; color: white; border: none; cursor: pointer; }
+        .btn-delete:hover { background: #c82333; }
+        .btn-edit { background: #ffc107; padding: 5px 10px; color: black; border: none; cursor: pointer; margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+    <h1>Dashboard Manajemen Produk </h1>
+
+    <h2 id="form-title">Tambah Produk Baru</h2>
+    <form id="product-form">
+        <input type="hidden" id="product-id">
+        <input type="text" id="name" placeholder="Nama Barang" required>
+        <input type="number" id="price" placeholder="Harga (Rp)" required>
+        <input type="number" id="stock" placeholder="Jumlah Stok" required>
+        <select id="category" required>
+            <option value="">-- Pilih Kategori --</option>
+            <option value="Makanan">Makanan</option>
+            <option value="Minuman">Minuman</option>
+            <option value="Alat Tulis">Alat Tulis</option>
+        </select>
+        <button type="submit" id="btn-submit">Simpan Produk</button>
+        <button type="button" id="btn-cancel" style="background:#6c757d; display:none;">Batal Edit</button>
+    </form>
+
+    <h2>Daftar Produk</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nama</th>
+                <th>Kategori</th>
+                <th>Harga</th>
+                <th>Stok</th>
+                <th>Aksi</th>
+            </tr>
+        </thead>
+        <tbody id="product-table-body">
+            </tbody>
+    </table>
+
+    <script>
+        const API_URL = '/api/products';
+        const form = document.getElementById('product-form');
+        const tableBody = document.getElementById('product-table-body');
+
+        async function fetchProducts() {
+            const res = await fetch(API_URL);
+            const result = await res.json();
+            tableBody.innerHTML = '';
+            
+            result.data.forEach(prod => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${prod.id}</td>
+                    <td>${prod.name}</td>
+                    <td>${prod.category}</td>
+                    <td>Rp ${prod.price.toLocaleString()}</td>
+                    <td>${prod.stock}</td>
+                    <td>
+                        <button class="btn-edit" onclick="setupEdit(${prod.id}, ${prod.price}, ${prod.stock})">Edit Harga/Stok</button>
+                        <button class="btn-delete" onclick="deleteProduct(${prod.id})">Hapus</button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('product-id').value;
+            const name = document.getElementById('name').value;
+            const price = parseInt(document.getElementById('price').value);
+            const stock = parseInt(document.getElementById('stock').value);
+            const category = document.getElementById('category').value;
+
+            if (id) {
+                await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ price, stock })
+                });
+            } else {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, price, stock, category })
+                });
+            }
+
+            resetForm();
+            fetchProducts();
+        });
+
+        async function deleteProduct(id) {
+            if (confirm('Apakah Anda yakin ingin menghapus produk ini?')) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                fetchProducts();
+            }
+        }
+
+        function setupEdit(id, currentPrice, currentStock) {
+            document.getElementById('product-id').value = id;
+            document.getElementById('price').value = currentPrice;
+            document.getElementById('stock').value = currentStock;
+
+            document.getElementById('name').disabled = true;
+            document.getElementById('category').disabled = true;
+            document.getElementById('name').placeholder = "Ubah lewat database/opsional";
+            
+            document.getElementById('form-title').innerText = `Edit Harga & Stok (ID: ${id})`;
+            document.getElementById('btn-cancel').style.display = 'block';
+        }
+
+        function resetForm() {
+            form.reset();
+            document.getElementById('product-id').value = '';
+            document.getElementById('name').disabled = false;
+            document.getElementById('category').disabled = false;
+            document.getElementById('form-title').innerText = 'Tambah Produk Baru';
+            document.getElementById('btn-cancel').style.display = 'none';
+        }
+
+        document.getElementById('btn-cancel').addEventListener('click', resetForm);
+
+        fetchProducts();
+    </script>
+</body>
+</html>
